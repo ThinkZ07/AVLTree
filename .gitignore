@@ -1,0 +1,7 @@
+.vs/
+AVL-Dyna.cfe1f310/
+x64/
+*.slnx
+*.vcxproj
+*.vcxproj.*
+main.cpp
