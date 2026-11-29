@@ -24,10 +24,11 @@ AVL-DynamicSearchTable/
 ├─ include/
 │  ├─ AVLTree.h   # 对外接口：AVLTree<KEY_TYPE>
 │  └─ AVL.h       # 节点与平衡逻辑：AVL<KEY_TYPE>
-├─ main.cpp       # 使用示例
 ├─ .gitignore
 └─ README.md
 ```
+
+仓库只收录 `include/` 下的两个头文件，不含示例程序与工程文件；下文的示例代码可直接贴进你自己的 `.cpp`。
 
 ## 快速开始
 
@@ -38,16 +39,18 @@ AVL-DynamicSearchTable/
 
 ### 集成到你的工程
 
-1. 把 `include/` 目录拷入工程，并加入头文件搜索路径（Visual Studio 中为 `附加包含目录`）。
+1. 把 `include/` 下的 `AVLTree.h` 与 `AVL.h`（或整个 `include/` 目录）拷入工程，并把该目录加入头文件搜索路径（Visual Studio 中为 `附加包含目录`）。
 2. 包含头文件：
 
 ```cpp
 #include "AVLTree.h"
 ```
 
-`AVLTree.h` 已包含 `AVL.h`，只需要包含前者。
+`AVLTree.h` 已包含 `AVL.h`，只需要包含前者；全部实现都在头文件中，无需编译或链接任何 `.cpp`。
 
-### 示例
+### 使用示例
+
+新建一个 `main.cpp`（与 `include/` 同级即可）：
 
 ```cpp
 #include "AVLTree.h"
@@ -88,7 +91,7 @@ int main() {
 删除 5 后: 1 2 3 4 6 7 8 9
 ```
 
-编译并运行自带的示例：
+用 `-I include` 指定头文件路径后编译运行：
 
 ```bash
 g++ -std=c++14 -I include main.cpp -o avl_demo
