@@ -4,9 +4,9 @@
 #include <vector>
 #include <functional>
 #include <algorithm>
+#include <cstddef>
 
-
-template <typename KEY_TYPE>
+template <typename KEY_TYPE, typename Compare = std::less<KEY_TYPE>>
 class AVL {
 public:
     KEY_TYPE key;
@@ -15,19 +15,21 @@ public:
     AVL* left() const { return lchild.get(); }
     AVL* right() const { return rchild.get(); }
 
-    AVL(KEY_TYPE key) 
-        : key(key), height(1), bf(0),
+    AVL(KEY_TYPE key)
+        : key(key), height(1), bf(0), size_(1),
         lchild(nullptr), rchild(nullptr) { }
 
-    static bool insert(std::unique_ptr<AVL>& slot, KEY_TYPE key);
-    static bool pop(std::unique_ptr<AVL>& slot, KEY_TYPE key);
-    bool search(const KEY_TYPE& key, std::vector<KEY_TYPE>* path = nullptr) const;
+    static bool insert(std::unique_ptr<AVL>& slot, KEY_TYPE key, Compare& comp);
+    static bool pop(std::unique_ptr<AVL>& slot, KEY_TYPE key, Compare& comp);
+    bool search(const KEY_TYPE& key, const Compare& comp, std::vector<KEY_TYPE>* path = nullptr) const;
+    size_t size() const { return size_; }
     template <typename F>
     void inorder(F&& visit) const;
 
 private:
 	int height;
 	int bf;
+    std::size_t size_;
     std::unique_ptr<AVL> lchild;
     std::unique_ptr<AVL> rchild;
 
@@ -39,17 +41,17 @@ private:
     static void rebalance(std::unique_ptr<AVL>& slot);
 };
 
-template <typename KEY_TYPE>
-int getHeight(const AVL<KEY_TYPE>* node) {
+template <typename KEY_TYPE, typename Compare>
+int getHeight(const AVL<KEY_TYPE, Compare>* node) {
     return node ? node->heightValue() : 0;
 }
 
 //更新节点高度和平衡因子
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::update() {
-    this->height = std::max(getHeight(lchild.get()), getHeight(rchild.get())) + 1;
-    this->bf = getHeight(lchild.get()) - getHeight(rchild.get());
-
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::update() {
+    height = std::max(getHeight(lchild.get()), getHeight(rchild.get())) + 1;
+    bf = getHeight(lchild.get()) - getHeight(rchild.get());
+    size_ = 1 + (lchild ? lchild->size_ : 0) + (rchild ? rchild->size_ : 0);
 }
 
 /*  LL失衡：右旋
@@ -61,8 +63,8 @@ void AVL<KEY_TYPE>::update() {
       /                         N   M    P
      N
 */
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::LLRotate(std::unique_ptr<AVL>& slot) {
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::LLRotate(std::unique_ptr<AVL>& slot) {
     auto k2 = std::move(slot->lchild);      //k1左孩子所有权交给k2
     slot->lchild = std::move(k2->rchild);   //k2右孩子成为k1左孩子
     k2->rchild = std::move(slot);           //k1成为k2的右孩子
@@ -81,8 +83,8 @@ void AVL<KEY_TYPE>::LLRotate(std::unique_ptr<AVL>& slot) {
                 \               P    Q   N
                  N
 */
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::RRRotate(std::unique_ptr<AVL>& slot) {
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::RRRotate(std::unique_ptr<AVL>& slot) {
     auto k2 = std::move(slot->rchild);
     slot->rchild = std::move(k2->lchild);
     k2->lchild = std::move(slot);
@@ -101,8 +103,8 @@ void AVL<KEY_TYPE>::RRRotate(std::unique_ptr<AVL>& slot) {
          /             /  \                 Q   M    P
         M             Q    M
 */
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::LRRotate(std::unique_ptr<AVL>& slot) {
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::LRRotate(std::unique_ptr<AVL>& slot) {
     slot->lchild->RRRotate(slot->lchild);
     LLRotate(slot);
 }
@@ -116,14 +118,14 @@ void AVL<KEY_TYPE>::LRRotate(std::unique_ptr<AVL>& slot) {
             \                  /  \         P    M    Q
              M                M    Q
 */
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::RLRotate(std::unique_ptr<AVL>& slot) {
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::RLRotate(std::unique_ptr<AVL>& slot) {
     slot->rchild->LLRotate(slot->rchild);
     RRRotate(slot);
 }
 
-template <typename KEY_TYPE>
-void AVL<KEY_TYPE>::rebalance(std::unique_ptr<AVL>& slot) {
+template <typename KEY_TYPE, typename Compare>
+void AVL<KEY_TYPE, Compare>::rebalance(std::unique_ptr<AVL>& slot) {
     if (!slot) return;
     slot->update();
 
@@ -145,19 +147,19 @@ void AVL<KEY_TYPE>::rebalance(std::unique_ptr<AVL>& slot) {
     }
 }
 
-template <typename KEY_TYPE>
-bool AVL<KEY_TYPE>::insert(std::unique_ptr<AVL>& slot, KEY_TYPE key) {
+template <typename KEY_TYPE, typename Compare>
+bool AVL<KEY_TYPE, Compare>::insert(std::unique_ptr<AVL>& slot, KEY_TYPE key, Compare& comp) {
     if (!slot) {
         slot = std::make_unique<AVL>(key);
         return true;
     }
 
     bool inserted = false;
-    if (key > slot->key) {
-        inserted = insert(slot->rchild, key);
+    if (comp(slot->key, key)) {
+        inserted = insert(slot->rchild, key, comp);
     }
-    else if (key < slot->key) {
-        inserted = insert(slot->lchild, key);
+    else if (comp(key, slot->key)) {
+        inserted = insert(slot->lchild, key, comp);
     }
     else {  //重复元素插入失败
         return false;
@@ -168,18 +170,18 @@ bool AVL<KEY_TYPE>::insert(std::unique_ptr<AVL>& slot, KEY_TYPE key) {
     return true;
 }
 
-template <typename KEY_TYPE>
-bool AVL<KEY_TYPE>::pop(std::unique_ptr<AVL>& slot, KEY_TYPE key) {
+template <typename KEY_TYPE, typename Compare>
+bool AVL<KEY_TYPE, Compare>::pop(std::unique_ptr<AVL>& slot, KEY_TYPE key, Compare& comp) {
     if (!slot) {
         return false;
     }
 
     bool popped = false;
-    if (key > slot->key) {
-        popped = pop(slot->rchild, key);
+    if (comp(slot->key, key)) {
+        popped = pop(slot->rchild, key, comp);
     }
-    else if (key < slot->key) {
-        popped = pop(slot->lchild, key);
+    else if (comp(key, slot->key)) {
+        popped = pop(slot->lchild, key, comp);
     }
     else {  //找到删除位置
         if (!slot->lchild || !slot->rchild) {   //有0或1个孩子
@@ -192,7 +194,7 @@ bool AVL<KEY_TYPE>::pop(std::unique_ptr<AVL>& slot, KEY_TYPE key) {
             while (minNode->lchild) minNode = minNode->lchild.get();
             KEY_TYPE successorKey = minNode->key;
             slot->key = successorKey;
-            pop(slot->rchild, successorKey);
+            pop(slot->rchild, successorKey, comp);
         }
         popped = true;
     }
@@ -202,22 +204,22 @@ bool AVL<KEY_TYPE>::pop(std::unique_ptr<AVL>& slot, KEY_TYPE key) {
     return true;
 }
 
-template <typename KEY_TYPE>
-bool AVL<KEY_TYPE>::search(const KEY_TYPE& key, std::vector<KEY_TYPE>* path) const {
+template <typename KEY_TYPE, typename Compare>
+bool AVL<KEY_TYPE, Compare>::search(const KEY_TYPE& key, const Compare& comp, std::vector<KEY_TYPE>* path) const {
     if (path) path->clear();
     const AVL* p = this;
     while (p) {
         if (path) path->push_back(p->key);
-        if (key < p->key)      p = p->lchild.get();
-        else if (key > p->key) p = p->rchild.get();
+        if (comp(key, p->key))      p = p->lchild.get();
+        else if (comp(p->key, key)) p = p->rchild.get();
         else return true;
     }
     return false;
 }
 
-template <typename KEY_TYPE>
+template <typename KEY_TYPE, typename Compare>
 template <typename F>
-void AVL<KEY_TYPE>::inorder(F&& visit) const {
+void AVL<KEY_TYPE, Compare>::inorder(F&& visit) const {
     if (lchild) lchild->inorder(visit);
     visit(*this);
     if (rchild) rchild->inorder(visit);
